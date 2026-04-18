@@ -1,0 +1,47 @@
+[project]
+name = "copy-paste-bot"
+version = "1.0.0"
+description = "Automated document-to-PDF section injection bot"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "python-docx>=1.1.0",
+    "pdfplumber>=0.11.0",
+    "reportlab>=4.1.0",
+    "PyPDF2>=3.0.0",
+    "sentence-transformers>=3.0.0",
+    "rapidfuzz>=3.6.0",
+    "sumy>=0.11.0",
+    "click>=8.1.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+    "python-multipart>=0.0.9",
+    "pydantic-settings>=2.2.0",
+    "nltk>=3.8.0",
+]
+
+[project.optional-dependencies]
+google = [
+    "google-api-python-client>=2.120.0",
+    "google-auth-oauthlib>=1.2.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+copypaste = "src.interfaces.cli.cli_handler:cli"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]

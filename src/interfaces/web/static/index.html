@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copy-Paste Bot — Document to PDF Automation</title>
+    <meta name="description" content="Automatically inject structured content from DOCX or text files into PDF templates">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{--bg:#0a0a1a;--surface:#12122a;--card:#1a1a3e;--border:#2a2a5e;--primary:#6c5ce7;--primary-glow:#6c5ce740;--accent:#00cec9;--accent-glow:#00cec940;--success:#00b894;--warning:#fdcb6e;--danger:#e17055;--text:#e8e8ff;--text-muted:#8888aa;--glass:rgba(255,255,255,0.04)}
+        body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+        body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 20%,#6c5ce710 0%,transparent 50%),radial-gradient(circle at 70% 80%,#00cec910 0%,transparent 50%);z-index:0;animation:bgFloat 20s ease-in-out infinite alternate}
+        @keyframes bgFloat{0%{transform:translate(0,0)}100%{transform:translate(-5%,3%)}}
+        .container{max-width:1100px;margin:0 auto;padding:2rem;position:relative;z-index:1}
+        header{text-align:center;margin-bottom:3rem;padding-top:1rem}
+        header h1{font-size:2.5rem;font-weight:700;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:.5rem}
+        header p{color:var(--text-muted);font-size:1rem;max-width:500px;margin:0 auto}
+        .upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem}
+        .drop-zone{background:var(--glass);backdrop-filter:blur(12px);border:2px dashed var(--border);border-radius:16px;padding:2.5rem 1.5rem;text-align:center;cursor:pointer;transition:all .3s ease;position:relative;overflow:hidden}
+        .drop-zone::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--primary-glow),transparent);opacity:0;transition:opacity .3s}
+        .drop-zone:hover,.drop-zone.dragover{border-color:var(--primary);transform:translateY(-2px);box-shadow:0 8px 30px var(--primary-glow)}
+        .drop-zone:hover::before,.drop-zone.dragover::before{opacity:1}
+        .drop-zone .icon{font-size:2.5rem;margin-bottom:.8rem;display:block}
+        .drop-zone h3{font-size:1.1rem;font-weight:600;margin-bottom:.3rem;position:relative}
+        .drop-zone p{color:var(--text-muted);font-size:.8rem;position:relative}
+        .drop-zone .file-name{color:var(--accent);font-weight:500;font-size:.9rem;margin-top:.5rem;position:relative}
+        .drop-zone input{display:none}
+        .actions{display:flex;gap:1rem;justify-content:center;margin-bottom:2rem;flex-wrap:wrap}
+        .btn{padding:.8rem 2rem;border:none;border-radius:12px;font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;transition:all .3s ease;position:relative;overflow:hidden}
+        .btn-primary{background:linear-gradient(135deg,var(--primary),#8b5cf6);color:#fff;box-shadow:0 4px 15px var(--primary-glow)}
+        .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 25px var(--primary-glow)}
+        .btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none}
+        .btn-secondary{background:var(--glass);color:var(--text);border:1px solid var(--border);backdrop-filter:blur(8px)}
+        .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+        .btn-secondary:disabled{opacity:.4;cursor:not-allowed}
+        .result-panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;display:none;animation:slideUp .4s ease}
+        .result-panel.visible{display:block}
+        @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+        .result-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem}
+        .result-header h2{font-size:1.3rem;font-weight:600}
+        .stats{display:flex;gap:1.5rem}
+        .stat{text-align:center}
+        .stat .value{font-size:1.5rem;font-weight:700}
+        .stat .label{font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+        .stat.success .value{color:var(--success)}
+        .stat.warning .value{color:var(--warning)}
+        .mapping-list{list-style:none;margin-top:1rem}
+        .mapping-item{display:flex;align-items:center;padding:.7rem 1rem;background:var(--glass);border-radius:10px;margin-bottom:.5rem;gap:1rem;font-size:.85rem}
+        .mapping-item .arrow{color:var(--accent);font-weight:700;flex-shrink:0}
+        .mapping-item .confidence{margin-left:auto;padding:.2rem .6rem;border-radius:6px;font-size:.75rem;font-weight:600}
+        .confidence.high{background:#00b89420;color:var(--success)}
+        .confidence.medium{background:#fdcb6e20;color:var(--warning)}
+        .confidence.low{background:#e1705520;color:var(--danger)}
+        .unmapped-list{margin-top:1rem;padding:1rem;background:#e1705510;border:1px solid #e1705530;border-radius:10px}
+        .unmapped-list h4{color:var(--danger);margin-bottom:.5rem;font-size:.9rem}
+        .unmapped-list li{font-size:.8rem;color:var(--text-muted);padding:.2rem 0}
+        .loader{display:none;text-align:center;padding:2rem}
+        .loader.visible{display:block}
+        .spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto .8rem}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .toast{position:fixed;bottom:2rem;right:2rem;padding:1rem 1.5rem;border-radius:12px;font-size:.85rem;font-weight:500;z-index:100;animation:toastIn .3s ease;backdrop-filter:blur(12px)}
+        .toast.error{background:#e1705520;border:1px solid var(--danger);color:var(--danger)}
+        .toast.success{background:#00b89420;border:1px solid var(--success);color:var(--success)}
+        @keyframes toastIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+        @media(max-width:640px){.upload-grid{grid-template-columns:1fr}.stats{flex-wrap:wrap}header h1{font-size:1.8rem}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>📋 Copy-Paste Bot</h1>
+        <p>Drop your source document and PDF template — we'll fill it section-by-section automatically</p>
+    </header>
+    <div class="upload-grid">
+        <div class="drop-zone" id="source-zone">
+            <span class="icon">📄</span>
+            <h3>Source Document</h3>
+            <p>DOCX, TXT, or Markdown</p>
+            <div class="file-name" id="source-name"></div>
+            <input type="file" id="source-input" accept=".docx,.doc,.txt,.text,.md">
+        </div>
+        <div class="drop-zone" id="template-zone">
+            <span class="icon">📋</span>
+            <h3>PDF Template</h3>
+            <p>PDF with predefined sections</p>
+            <div class="file-name" id="template-name"></div>
+            <input type="file" id="template-input" accept=".pdf">
+        </div>
+    </div>
+    <div class="actions">
+        <button class="btn btn-primary" id="fill-btn" disabled>🚀 Fill PDF</button>
+        <button class="btn btn-secondary" id="preview-btn" disabled>👁 Preview Mappings</button>
+    </div>
+    <div class="loader" id="loader"><div class="spinner"></div><p>Processing your documents...</p></div>
+    <div class="result-panel" id="result-panel">
+        <div class="result-header">
+            <h2 id="result-title">Results</h2>
+            <div class="stats">
+                <div class="stat success"><div class="value" id="stat-mapped">0</div><div class="label">Mapped</div></div>
+                <div class="stat warning"><div class="value" id="stat-unmapped">0</div><div class="label">Unmapped</div></div>
+                <div class="stat"><div class="value" id="stat-rate">0%</div><div class="label">Success</div></div>
+            </div>
+        </div>
+        <div id="result-body"></div>
+    </div>
+</div>
+<script>
+const sourceZone=document.getElementById('source-zone'),templateZone=document.getElementById('template-zone'),
+sourceInput=document.getElementById('source-input'),templateInput=document.getElementById('template-input'),
+fillBtn=document.getElementById('fill-btn'),previewBtn=document.getElementById('preview-btn'),
+loader=document.getElementById('loader'),resultPanel=document.getElementById('result-panel');
+let sourceFile=null,templateFile=null;
+function setupDropZone(zone,input,nameEl,onFile){
+    zone.addEventListener('click',()=>input.click());
+    zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragover')});
+    zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));
+    zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragover');if(e.dataTransfer.files.length)onFile(e.dataTransfer.files[0])});
+    input.addEventListener('change',()=>{if(input.files.length)onFile(input.files[0])});
+}
+function updateButtons(){const ready=sourceFile&&templateFile;fillBtn.disabled=!ready;previewBtn.disabled=!ready}
+setupDropZone(sourceZone,sourceInput,document.getElementById('source-name'),f=>{sourceFile=f;document.getElementById('source-name').textContent='✅ '+f.name;updateButtons()});
+setupDropZone(templateZone,templateInput,document.getElementById('template-name'),f=>{templateFile=f;document.getElementById('template-name').textContent='✅ '+f.name;updateButtons()});
+function showToast(msg,type='error'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4000)}
+async function doFill(){
+    loader.classList.add('visible');resultPanel.classList.remove('visible');
+    const fd=new FormData();fd.append('source',sourceFile);fd.append('template',templateFile);
+    try{const r=await fetch('/fill',{method:'POST',body:fd});
+        if(!r.ok){const e=await r.json();throw new Error(e.detail||'Fill failed')}
+        const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;a.download='filled_'+templateFile.name;a.click();URL.revokeObjectURL(url);
+        document.getElementById('stat-mapped').textContent=r.headers.get('X-Mapped-Sections')||'?';
+        document.getElementById('stat-unmapped').textContent=r.headers.get('X-Unmapped-Sections')||'?';
+        document.getElementById('stat-rate').textContent=r.headers.get('X-Success-Rate')||'?';
+        document.getElementById('result-title').textContent='✅ PDF Filled Successfully';
+        document.getElementById('result-body').innerHTML='<p style="color:var(--success)">Your filled PDF has been downloaded.</p>';
+        resultPanel.classList.add('visible');showToast('PDF filled and downloaded!','success');
+    }catch(e){showToast(e.message)}finally{loader.classList.remove('visible')}
+}
+async function doPreview(){
+    loader.classList.add('visible');resultPanel.classList.remove('visible');
+    const fd=new FormData();fd.append('source',sourceFile);fd.append('template',templateFile);
+    try{const r=await fetch('/preview',{method:'POST',body:fd});
+        if(!r.ok){const e=await r.json();throw new Error(e.detail||'Preview failed')}
+        const d=await r.json();
+        document.getElementById('stat-mapped').textContent=d.mappings.length;
+        document.getElementById('stat-unmapped').textContent=d.unmapped.length;
+        const total=d.mappings.length+d.unmapped.length;
+        document.getElementById('stat-rate').textContent=total?Math.round(d.mappings.length/total*100)+'%':'0%';
+        document.getElementById('result-title').textContent='📊 Mapping Preview';
+        let html='<ul class="mapping-list">';
+        d.mappings.forEach(m=>{const cls=m.confidence>=.8?'high':m.confidence>=.65?'medium':'low';
+            html+=`<li class="mapping-item"><span>${m.source}</span><span class="arrow">→</span><span>${m.template}</span><span class="confidence ${cls}">${Math.round(m.confidence*100)}%</span></li>`});
+        html+='</ul>';
+        if(d.unmapped.length){html+=`<div class="unmapped-list"><h4>⚠️ Unmapped Sections</h4><ul>`;
+            d.unmapped.forEach(u=>html+=`<li>• ${u}</li>`);html+='</ul></div>'}
+        document.getElementById('result-body').innerHTML=html;
+        resultPanel.classList.add('visible');
+    }catch(e){showToast(e.message)}finally{loader.classList.remove('visible')}
+}
+fillBtn.addEventListener('click',doFill);previewBtn.addEventListener('click',doPreview);
+</script>
+</body>
+</html>
